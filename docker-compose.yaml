@@ -1,6 +1,7 @@
 services:
   uptime-cleaner:
     image: python:3.12-slim
+    container_name: uptime-cleaner
     working_dir: /app
     command: sh -c "pip install -r requirements.txt && python bot.py"
     volumes:
