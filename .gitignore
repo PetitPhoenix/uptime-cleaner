@@ -1,0 +1,50 @@
+# --- Python ---
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# --- Config & data ---
+config/config.yaml
+data/
+*.sqlite
+*.sqlite3
+
+# Virtual environments
+.venv/
+env/
+venv/
+
+# --- Config personnelle ---
+config.yaml
+*.secret.yaml
+*.local.yaml
+
+# --- OS / IDE ---
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# --- Docker ---
+# Ignore les dossiers/artefacts créés par Docker
+data/
+*.pid
+*.tar
+*.bak
+*.old
+docker-compose.override.yml
+
+# --- Logs / Backups ---
+*.log
+*.err
+*.bak
+*.old
+logs/
+backup_*.json
+
+# --- Environnements ---
+.env
+.env.local
