@@ -29,7 +29,7 @@ import logging
 import yaml
 from datetime import datetime, timezone, timedelta
 from typing import List, Optional
-
+import asyncio
 import discord
 from discord.ext import tasks
 
@@ -37,23 +37,54 @@ logging.basicConfig(level=logging.INFO, format='[%(asctime)s] %(levelname)s:%(na
 log = logging.getLogger('uptime-cleaner')
 PROCESSED_UP = set()
 
-# ---- Chargement depuis config.yaml ----
-with open(CONFIG_PATH, "r", encoding="utf-8") as f:
-    cfg = yaml.safe_load(f)
-
-TOKEN = cfg["discord"]["token"]
-TARGET_CHANNEL_ID = cfg["discord"]["channel_id"]
-MATCH_WINDOW_HOURS = int(cfg.get("match_window_hours", 24))
-SCAN_INTERVAL_SEC = int(cfg.get("scan_interval_sec", 60))
 CONFIG_PATH = os.getenv("UC_CONFIG", "config/config.yaml")
-DB_PATH = os.getenv("UC_DB", "data/pending_downs.sqlite3")
 
-UP_PATTERNS = cfg["patterns"]["up"]
-DOWN_PATTERNS = cfg["patterns"]["down"]
-SERVICE_PATTERNS = cfg["patterns"]["service"]
+# ---- Chargement depuis config.yaml (strict) ----
+with open(CONFIG_PATH, "r", encoding="utf-8") as f:
+    cfg = yaml.safe_load(f) or {}
 
-BATCH_LIMIT =  int(cfg.get("batch_limit", 5))      # <= traite au plus 5 paires par boucle
-SLEEP_BETWEEN = int(cfg.get("sleep_between", 0.6)) # <= pause entre suppressions pour éviter 429
+# Champs obligatoires
+TOKEN = cfg.get("token")
+if not TOKEN:
+    raise KeyError("config.yaml: champ obligatoire 'token' manquant.")
+
+raw_channel_id = cfg.get("target_channel_id")
+if not raw_channel_id:
+    raise KeyError("config.yaml: champ obligatoire 'target_channel_id' manquant.")
+TARGET_CHANNEL_ID = int(raw_channel_id)
+
+# Champs optionnels avec valeurs par défaut "neutres"
+MATCH_WINDOW_HOURS = int(cfg.get("match_window_hours", 24))
+SCAN_INTERVAL_SEC  = int(cfg.get("scan_interval_sec", 60))
+BATCH_LIMIT        = int(cfg.get("batch_limit", 5))
+SLEEP_BETWEEN      = float(cfg.get("sleep_between", 0.8))
+
+# Chemin de DB (respecte ton champ db_path, créé le dossier si besoin)
+raw_db = cfg.get("db_path", "pending_downs.sqlite")
+if os.path.isabs(raw_db):
+    DB_PATH = raw_db
+else:
+    # Si le chemin ne contient pas de sous-dossier, on le met dans ./data/
+    if "/" in raw_db or "\\" in raw_db:
+        DB_PATH = raw_db
+    else:
+        DB_PATH = os.path.join("data", raw_db)
+
+db_dir = os.path.dirname(DB_PATH)
+if db_dir:
+    os.makedirs(db_dir, exist_ok=True)
+
+# Patterns : OBLIGATOIRES (tu les définis dans ton YAML)
+patterns = cfg.get("patterns")
+if not patterns:
+    raise KeyError("config.yaml: bloc obligatoire 'patterns' manquant.")
+try:
+    UP_PATTERNS = patterns["up"]
+    DOWN_PATTERNS = patterns["down"]
+    SERVICE_PATTERNS = patterns["service"]
+except KeyError as e:
+    raise KeyError(f"config.yaml: pattern manquant dans 'patterns': {e}")
+
 
 # ---------- Discord client ----------
 intents = discord.Intents.default()
